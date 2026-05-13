@@ -1,0 +1,14 @@
+﻿@page "/logout"
+
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthService.LogoutAsync();
+        Snackbar.Add("Logged out successfully", Severity.Info);
+        Navigation.NavigateTo("/login", true);
+    }
+}

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="JWTTest/JWTTest.csproj" Id="8559525e-dbfb-46b9-bd85-40e4aedf5f0b" />
+  <Project Path="LoginTest/LoginTest.csproj" />
+</Solution>

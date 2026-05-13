@@ -1,0 +1,105 @@
+﻿@inherits LayoutComponentBase
+
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<MudThemeProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" OnClick="@((e) => DrawerToggle())" />
+        <MudText Typo="Typo.h6" Class="ml-2">Blazor Custom Authentication</MudText>
+        <MudSpacer />
+        
+        @if (isAuthenticated)
+        {
+            <MudMenu Label="@($"Welcome, {username}")" Icon="@Icons.Material.Filled.Person" Color="Color.Inherit">
+                <MudMenuItem OnClick="ViewProfile">My Profile</MudMenuItem>
+                <MudMenuItem OnClick="ChangePassword">Change Password</MudMenuItem>
+                <MudDivider />
+                <MudMenuItem OnClick="Logout">Logout</MudMenuItem>
+            </MudMenu>
+        }
+        else
+        {
+           @*  <MudButton Variant="Variant.Text" Color="Color.Inherit" OnClick="() => Navigation.NavigateTo("/login")">
+                Login
+            </MudButton>
+            <MudButton Variant="Variant.Text" Color="Color.Inherit" OnClick="() => Navigation.NavigateTo("/register")">
+                Register
+            </MudButton> *@
+        }
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" Elevation="2">
+        <MudNavMenu>
+            @if (isAuthenticated)
+            {
+                <MudNavLink Href="/" Match="NavLinkMatch.All">Home</MudNavLink>
+                
+                @if (isAdmin)
+                {
+                    <MudNavGroup Title="Administration" Expanded="false" Icon="@Icons.Material.Filled.AdminPanelSettings">
+                        <MudNavLink Href="/admin/users">User Management</MudNavLink>
+                        <MudNavLink Href="/admin/roles">Role Management</MudNavLink>
+                    </MudNavGroup>
+                }
+            }
+            <MudNavLink Href="/about">About</MudNavLink>
+        </MudNavMenu>
+    </MudDrawer>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="my-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawerOpen = true;
+    private bool isAuthenticated = false;
+    private bool isAdmin = false;
+    private string username = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CheckAuthState();
+    }
+
+    private async Task CheckAuthState()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        isAuthenticated = user != null;
+        
+        if (isAuthenticated)
+        {
+            username = user?.Username ?? "";
+            isAdmin = await AuthService.IsUserInRoleAsync("Admin");
+        }
+        
+        StateHasChanged();
+    }
+
+    private void DrawerToggle()
+    {
+        _drawerOpen = !_drawerOpen;
+    }
+
+    private void ViewProfile()
+    {
+        Navigation.NavigateTo("/profile");
+    }
+
+    private void ChangePassword()
+    {
+        Navigation.NavigateTo("/change-password");
+    }
+
+    private void Logout()
+    {
+        Navigation.NavigateTo("/logout");
+    }
+}

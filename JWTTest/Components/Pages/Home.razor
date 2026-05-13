@@ -1,0 +1,160 @@
+﻿@page "/"
+@using System.Security.Claims
+@rendermode InteractiveServer
+@inject JWTServiceRepo JwtService
+@inject IJSRuntime JS
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header">
+            <h3>JWT Token Demo - Save User Data</h3>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Username:</label>
+                <input type="text" class="form-control" @bind="username" @bind:event="oninput" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">User Age:</label>
+                <input type="number" class="form-control" @bind="userAge" @bind:event="oninput" />
+            </div>
+            <button class="btn btn-primary" @onclick="SaveToJWT">Generate & Save JWT Token</button>
+            <button class="btn btn-secondary ms-2" @onclick="LoadFromJWT">Load from JWT Token</button>
+            <button class="btn btn-info ms-2" @onclick="DisplayToken">Show Current Token</button>
+            <button class="btn btn-warning ms-2" @onclick="DebugToken">Debug Token</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(currentToken))
+        {
+            <div class="card-body bg-light">
+                <label class="form-label fw-bold">Current JWT Token:</label>
+                <pre class="small" style="word-wrap: break-word; white-space: pre-wrap;">@currentToken</pre>
+            </div>
+        }
+
+        <div class="card-footer">
+            <p class="mb-0">@message</p>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string username = "";
+    private int userAge = 0;
+    private string message = "";
+    private string currentToken = "";
+
+    private async Task SaveToJWT()
+    {
+        if (string.IsNullOrWhiteSpace(username) || userAge <= 0)
+        {
+            message = "Please enter valid username and age.";
+            return;
+        }
+
+        try
+        {
+            // Generate JWT token
+            var token = JwtService.GenerateToken(username, userAge);
+
+            // Save token to cookie
+            await JS.InvokeVoidAsync("setCookie", "JWT_Token", token, 7);
+
+            currentToken = token;
+            message = $"✅ JWT Token generated and saved successfully! Token expires in 7 days.";
+        }
+        catch (Exception ex)
+        {
+            message = $"❌ Error generating token: {ex.Message}";
+        }
+    }
+
+    private async Task LoadFromJWT()
+    {
+        try
+        {
+            // Read token from cookie
+            var token = await JS.InvokeAsync<string>("getCookie", "JWT_Token");
+
+            if (string.IsNullOrEmpty(token))
+            {
+                message = "⚠️ No JWT token found. Please generate one first.";
+                return;
+            }
+
+            currentToken = token;
+
+            // FIRST: Try to read the token without validation
+            var userData = JwtService.ReadToken(token);
+
+            if (userData.HasValue)
+            {
+                username = userData.Value.username;
+                userAge = userData.Value.age;
+                message = $"✅ Data loaded from JWT - Username: {username}, Age: {userAge}";
+
+                // Optional: Check if token is expired
+                var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
+                var jwtToken = handler.ReadJwtToken(token);
+                if (jwtToken.ValidTo < DateTime.UtcNow)
+                {
+                    message += " ⚠️ (Token is expired though!)";
+                }
+            }
+            else
+            {
+                message = "❌ Failed to read data from token";
+            }
+        }
+        catch (Exception ex)
+        {
+            message = $"❌ Error: {ex.Message}";
+        }
+    }
+
+    private async Task DisplayToken()
+    {
+        var token = await JS.InvokeAsync<string>("getCookie", "JWT_Token");
+        if (!string.IsNullOrEmpty(token))
+        {
+            currentToken = token;
+
+            // Decode and show token contents
+            var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
+            if (handler.CanReadToken(token))
+            {
+                var jwt = handler.ReadJwtToken(token);
+                var usernameClaim = jwt.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value;
+                var ageClaim = jwt.Claims.FirstOrDefault(c => c.Type == "UserAge")?.Value;
+                
+                message = $"Token Details:\n" +
+                         $"Username: {usernameClaim}\n" +
+                         $"Age: {ageClaim}\n" +
+                         $"Issued: {jwt.IssuedAt.ToLocalTime()}\n" +
+                         $"Expires: {jwt.ValidTo.ToLocalTime()}\n" +
+                         $"Is Expired: {(jwt.ValidTo < DateTime.UtcNow ? "Yes" : "No")}";
+            }
+        }
+        else
+        {
+            message = "No token found in cookies";
+        }
+    }
+
+    private async Task DebugToken()
+    {
+        var token = await JS.InvokeAsync<string>("getCookie", "JWT_Token");
+        if (string.IsNullOrEmpty(token))
+        {
+            message = "No token found to debug";
+            return;
+        }
+        
+        message = $"Token exists. Length: {token.Length} characters.\n";
+        message += $"First 50 chars: {token.Substring(0, Math.Min(50, token.Length))}...\n";
+        
+        // Check validation
+        var isValid = JwtService.ValidateToken(token);
+        message += $"Validation result: {(isValid ? "Valid" : "Invalid")}";
+    }
+}

@@ -1,0 +1,97 @@
+﻿@page "/login"
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Login - Blazor Custom Auth</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-16">
+    <MudPaper Elevation="3" Class="pa-8 rounded-lg">
+        <MudText Typo="Typo.h4" Class="text-center mb-4" Color="Color.Primary">
+            Welcome Back
+        </MudText>
+        
+        <MudText Typo="Typo.body2" Class="text-center mb-6" Color="Color.Secondary">
+            Please login to your account
+        </MudText>
+
+        <EditForm Model="loginModel" OnValidSubmit="HandleLogin">
+            <DataAnnotationsValidator />
+            <ValidationSummary Class="mb-4" />
+
+            <MudTextField @bind-Value="loginModel.UsernameOrEmail"
+                          Label="Username or Email"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          Icon="@Icons.Material.Filled.Person"
+                          For="@(() => loginModel.UsernameOrEmail)" />
+
+            <MudTextField @bind-Value="loginModel.Password"
+                          Label="Password"
+                          Variant="Variant.Outlined"
+                          InputType="InputType.Password"
+                          Required="true"
+                          Icon="@Icons.Material.Filled.Lock"
+                          For="@(() => loginModel.Password)" />
+
+            <MudCheckBox @bind-Value="loginModel.RememberMe"
+                         Label="Remember Me"
+                         Color="Color.Primary"
+                         Class="mb-4" />
+
+            <MudButton ButtonType="ButtonType.Submit"
+                       Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       FullWidth="true"
+                       Class="mb-3"
+                       Disabled="@isLoading">
+                @if (isLoading)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    <span>Logging in...</span>
+                }
+                else
+                {
+                    <span>Login</span>
+                }
+            </MudButton>
+
+            <MudText Typo="Typo.body2" Class="text-center">
+                Don't have an account?
+                <MudLink Href="/register" Typo="Typo.body2" Color="Color.Primary">
+                    Register here
+                </MudLink>
+            </MudText>
+        </EditForm>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private LoginModel loginModel = new();
+    private bool isLoading = false;
+
+    private async Task HandleLogin()
+    {
+        isLoading = true;
+        try
+        {
+            var result = await AuthService.LoginAsync(loginModel.UsernameOrEmail, loginModel.Password, loginModel.RememberMe);
+            
+            if (result.Success)
+            {
+                Snackbar.Add(result.Message, Severity.Success);
+                Navigation.NavigateTo("/", true);
+            }
+            else
+            {
+                Snackbar.Add(result.Message, Severity.Error);
+            }
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    
+}
